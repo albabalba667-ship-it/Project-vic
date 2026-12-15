@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>PROJECT VICE — Open World</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #070b14;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+      touch-action: none;
+    }
+
+    #gameCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+
+    /* Hauptmenü */
+    #menuOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px;
+      background:
+        radial-gradient(circle at 75% 20%, rgba(236, 72, 153, 0.28), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(14, 165, 233, 0.28), transparent 45%),
+        linear-gradient(135deg, rgba(7, 11, 20, 0.94), rgba(15, 23, 42, 0.88));
+      backdrop-filter: blur(8px);
+    }
+
+    #menuOverlay.hidden {
+      display: none;
+    }
+
+    .brand-tag {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(236, 72, 153, 0.2);
+      border: 1px solid rgba(244, 114, 182, 0.5);
+      color: #f9a8d4;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    .hero-title {
+      font-size: clamp(42px, 8vw, 84px);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      background: linear-gradient(90deg, #ffffff 0%, #f472b6 50%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 10px 40px rgba(236, 72, 153, 0.25);
+    }
+
+    .hero-sub {
+      margin-top: 12px;
+      max-width: 560px;
+      color: #cbd5e1;
+      font-size: clamp(14px, 2.2vw, 17px);
+      line-height: 1.5;
+    }
+
+    .menu-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(30, 41, 59, 0.85);
+      color: #fff;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn-play {
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      border-color: rgba(255, 255, 255, 0.35);
+      padding: 16px 34px;
+      font-size: 17px;
+      box-shadow: 0 12px 30px rgba(236, 72, 153, 0.4);
+    }
+
+    .menu-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+    }
+
+    #hud.active {
+      display: block;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-panel {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      backdrop-filter: blur(8px);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .hud-money {
+      color: #4ade80;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .hud-controls {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(15, 23, 42, 0.8);
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .hud-btn.active-toggle {
+      background: rgba(236, 72, 153, 0.35);
+      border-color: #f472b6;
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .speedo {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      backdrop-filter: blur(8px);
+      border-radius: 16px;
+      padding: 12px 16px;
+      min-width: 145px;
+      text-align: right;
+    }
+
+    .speed-val {
+      font-size: 32px;
+      font-weight: 900;
+      color: #38bdf8;
+      line-height: 1;
+    }
+
+    .bar-wrap {
+      margin-top: 8px;
+      text-align: left;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .bar-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 4px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f59e0b, #4ade80);
+      transition: width 0.1s linear;
+    }
+
+    /* Touch Steuerung */
+    #touchControls {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      display: none;
+    }
+
+    #touchControls.visible {
+      display: block;
+    }
+
+    .touch-cluster {
+      position: absolute;
+      bottom: 22px;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-left {
+      left: 18px;
+    }
+
+    .touch-right {
+      right: 18px;
+      flex-direction: column;
+      align-items: flex-end;
+      bottom: 112px;
+    }
+
+    .pedal-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .t-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .t-btn.pressed {
+      background: rgba(236, 72, 153, 0.65);
+      border-color: #fbcfe8;
+      transform: scale(0.95);
+    }
+
+    .t-pedal {
+      width: 76px;
+      height: 82px;
+    }
+
+    .t-gas.pressed {
+      background: rgba(34, 197, 94, 0.65);
+    }
+
+    .t-brake.pressed {
+      background: rgba(239, 68, 68, 0.65);
+    }
+
+    #toast {
+      position: fixed;
+      top: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(244, 114, 182, 0.5);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+
+    #toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="toast"></div>
+
+  <!-- Hauptmenü -->
+  <div id="menuOverlay">
+    <div>
+      <div class="brand-tag">Open World • Touch &amp; Tastatur</div>
+      <h1 class="hero-title">PROJECT VICE</h1>
+      <p class="hero-sub">
+        Fahre durch die Küstenstadt, sammle Checkpoints für Geld, tanke an der Tankstelle,
+        lackiere dein Fahrzeug und wechsle zwischen Verfolger-, Cockpit- und Draufsicht.
+      </p>
+      <div class="menu-actions">
+        <button id="playBtn" class="btn btn-play">SPIELEN</button>
+        <button id="paintBtn" class="btn">LACKIERUNG WECHSELN</button>
+        <button id="resetSaveBtn" class="btn">FORTSCHRITT RESET</button>
+      </div>
+    </div>
+
+    <div class="menu-footer">
+      <div>Steuerung: WASD / Pfeile oder Touch-Buttons • C = Kamera • R = Reset</div>
+      <div id="menuStats">Geld: $1,500 • Checkpoints: 0</div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-panel">
+        <div class="hud-money" id="hudMoney">$1,500</div>
+        <div id="hudMission">Ziel: Fahre durch den leuchtenden Checkpoint</div>
+        <div id="hudStatus" style="color:#94a3b8;font-size:11px;">Modus: Verfolgerkamera • FPS: 60</div>
+      </div>
+
+      <div class="hud-controls">
+        <button id="hudCamBtn" class="hud-btn">KAM [C]</button>
+        <button id="hudResetBtn" class="hud-btn">RESET [R]</button>
+        <button id="hudPaintBtn" class="hud-btn">LACK</button>
+        <button id="hudTouchToggle" class="hud-btn active-toggle">TOUCH</button>
+        <button id="hudMenuBtn" class="hud-btn">MENÜ</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="speedo">
+        <div><span id="speedVal" class="speed-val">0</span> <span style="font-size:12px;color:#94a3b8;">KM/H</span></div>
+        <div class="bar-wrap">
+          <div>BENZIN: <span id="fuelText">100%</span></div>
+          <div class="bar-track">
+            <div id="fuelBar" class="bar-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Touch-Steuerung -->
+  <div id="touchControls" class="visible">
+    <div class="touch-cluster touch-left">
+      <button class="t-btn" data-key="left">◀</button>
+      <button class="t-btn" data-key="right">▶</button>
+    </div>
+
+    <div class="touch-cluster touch-right">
+      <div class="pedal-row">
+        <button class="t-btn t-pedal t-brake" data-key="down">BREMSE</button>
+        <button class="t-btn t-pedal t-gas" data-key="up">GAS</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = "project_vice_save_v1";
+      const COLORS = ["#ec4899", "#38bdf8", "#f59e0b", "#22c55e", "#a855f7", "#ef4444"];
+      const CAM_NAMES = ["Verfolgerkamera", "Cockpit-Ansicht", "Draufsicht"];
+
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const menuOverlay = document.getElementById("menuOverlay");
+      const hud = document.getElementById("hud");
+      const touchControls = document.getElementById("touchControls");
+      const toastEl = document.getElementById("toast");
+
+      const playBtn = document.getElementById("playBtn");
+      const paintBtn = document.getElementById("paintBtn");
+      const resetSaveBtn = document.getElementById("resetSaveBtn");
+      const menuStats = document.getElementById("menuStats");
+
+      const hudMoney = document.getElementById("hudMoney");
+      const hudMission = document.getElementById("hudMission");
+      const hudStatus = document.getElementById("hudStatus");
+      const hudCamBtn = document.getElementById("hudCamBtn");
+      const hudResetBtn = document.getElementById("hudResetBtn");
+      const hudPaintBtn = document.getElementById("hudPaintBtn");
+      const hudTouchToggle = document.getElementById("hudTouchToggle");
+      const hudMenuBtn = document.getElementById("hudMenuBtn");
+
+      const speedVal = document.getElementById("speedVal");
+      const fuelText = document.getElementById("fuelText");
+      const fuelBar = document.getElementById("fuelBar");
+
+      let saveData = loadSave();
+
+      const state = {
+        running: false,
+        touchEnabled: true,
+        camMode: 0,
+        car: {
+          x: 0,
+          y: 0,
+          angle: -Math.PI / 2,
+          speed: 0,
+          fuel: 100
+        },
+        checkpoint: {
+          x: 0,
+          y: -420,
+          radius: 58
+        },
+        station: {
+          x: 260,
+          y: -140,
+          radius: 75
+        },
+        keys: {
+          up: false,
+          down: false,
+          left: false,
+          right: false
+        },
+        fps: 60,
+        lastFrame: performance.now(),
+        toastTimer: null
+      };
+
+      const buildings = [
+        { x: -320, y: -520, w: 140, h: 140, height: 150, color: "#1e293b" },
+        { x: 200, y: -560, w: 160, h: 150, height: 190, color: "#334155" },
+        { x: -360, y: -120, w: 150, h: 130, height: 110, color: "#1e293b" },
+        { x: 340, y: -320, w: 130, h: 130, height: 130, color: "#273549" },
+        { x: -260, y: 240, w: 160, h: 140, height: 95, color: "#1e293b" },
+        { x: 240, y: 220, w: 170, h: 150, height: 140, color: "#334155" }
+      ];
+
+      function loadSave() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              money: typeof parsed.money === "number" ? parsed.money : 1500,
+              checkpoints: typeof parsed.checkpoints === "number" ? parsed.checkpoints : 0,
+              colorIdx: typeof parsed.colorIdx === "number" ? parsed.colorIdx : 0
+            };
+          }
+        } catch (e) {}
+        return { money: 1500, checkpoints: 0, colorIdx: 0 };
+      }
+
+      function writeSave() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {}
+        updateMenuStats();
+      }
+
+      function updateMenuStats() {
+        menuStats.textContent = `Geld: $${saveData.money.toLocaleString("de-DE")} • Checkpoints: ${saveData.checkpoints}`;
+      }
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(state.toastTimer);
+        state.toastTimer = setTimeout(() => {
+          toastEl.classList.remove("show");
+        }, 2000);
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(window.innerWidth * dpr);
+        canvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function startGame() {
+        state.running = true;
+        menuOverlay.classList.add("hidden");
+        hud.classList.add("active");
+        touchControls.classList.toggle("visible", state.touchEnabled);
+        showToast("Los geht's! Fahre zum Checkpoint.");
+      }
+
+      function openMenu() {
+        state.running = false;
+        hud.classList.remove("active");
+        touchControls.classList.remove("visible");
+        menuOverlay.classList.remove("hidden");
+        updateMenuStats();
+      }
+
+      function resetCar() {
+        state.car.x = 0;
+        state.car.y = 0;
+        state.car.angle = -Math.PI / 2;
+        state.car.speed = 0;
+        if (state.car.fuel < 15) {
+          state.car.fuel = 40;
+        }
+        showToast("Fahrzeug zurückgesetzt");
+      }
+
+      function cyclePaint() {
+        saveData.colorIdx = (saveData.colorIdx + 1) % COLORS.length;
+        writeSave();
+        showToast("Neue Fahrzeuglackierung gewählt");
+      }
+
+      function cycleCamera() {
+        state.camMode = (state.camMode + 1) % CAM_NAMES.length;
+        showToast("Kamera: " + CAM_NAMES[state.camMode]);
+      }
+
+      function spawnNextCheckpoint() {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 340 + Math.random() * 360;
+        state.checkpoint.x = Math.cos(angle) * dist;
+        state.checkpoint.y = Math.sin(angle) * dist;
+      }
+
+      function update(dt) {
+        if (!state.running) return;
+
+        const car = state.car;
+        const accel = state.keys.up ? 480 : 0;
+        const brake = state.keys.down ? 520 : 0;
+
+        if (state.car.fuel > 0.2) {
+          if (accel > 0) {
+            car.speed += accel * dt;
+          }
+          if (brake > 0) {
+            if (car.speed > 20) {
+              car.speed -= brake * dt;
+            } else {
+              car.speed -= brake * 0.65 * dt;
+            }
+          }
+        } else if (accel > 0) {
+          showToast("Tank fast leer! Fahre zur Tankstelle (gelb).");
+        }
+
+        // Luft- & Rollwiderstand
+        if (!state.keys.up && !state.keys.down) {
+          car.speed *= Math.pow(0.18, dt);
+          if (Math.abs(car.speed) < 3) car.speed = 0;
+        }
+
+        car.speed = Math.max(-180, Math.min(540, car.speed));
+
+        const turnRate = 2.65 * Math.min(1, Math.abs(car.speed) / 90);
+        const dir = car.speed >= -5 ? 1 : -1;
+        if (state.keys.left) car.angle -= turnRate * dir * dt;
+        if (state.keys.right) car.angle += turnRate * dir * dt;
+
+        car.x += Math.cos(car.angle) * car.speed * dt;
+        car.y += Math.sin(car.angle) * car.speed * dt;
+
+        // Weltgrenze
+        const maxBound = 1100;
+        car.x = Math.max(-maxBound, Math.min(maxBound, car.x));
+        car.y = Math.max(-maxBound, Math.min(maxBound, car.y));
+
+        // Benzinverbrauch
+        if (Math.abs(car.speed) > 10) {
+          car.fuel = Math.max(0, car.fuel - Math.abs(car.speed) * 0.0045 * dt);
+        }
+
+        // Tankstelle
+        const distStation = Math.hypot(car.x - state.station.x, car.y - state.station.y);
+        if (distStation < state.station.radius && car.fuel < 99.5) {
+          car.fuel = Math.min(100, car.fuel + 35 * dt);
+          if (Math.random() < 0.08) {
+            showToast("Tank wird aufgefüllt...");
+          }
+        }
+
+        // Checkpoint prüfen
+        const distCp = Math.hypot(car.x - state.checkpoint.x, car.y - state.checkpoint.y);
+        if (distCp < state.checkpoint.radius) {
+          const reward = 250;
+          saveData.money += reward;
+          saveData.checkpoints += 1;
+          writeSave();
+          spawnNextCheckpoint();
+          showToast(`Checkpoint geschafft! +$${reward}`);
+        }
+
+        // HUD aktualisieren
+        const kmh = Math.round(Math.abs(car.speed) * 0.36);
+        speedVal.textContent = String(kmh);
+        const fuelPct = Math.round(car.fuel);
+        fuelText.textContent = fuelPct + "%";
+        fuelBar.style.width = fuelPct + "%";
+        fuelBar.style.background =
+          fuelPct < 20
+            ? "linear-gradient(90deg, #ef4444, #f97316)"
+            : "linear-gradient(90deg, #f59e0b, #4ade80)";
+
+        hudMoney.textContent = "$" + saveData.money.toLocaleString("de-DE");
+        const cpDistMeters = Math.round(distCp * 0.25);
+        hudMission.textContent = `Checkpoint: ${cpDistMeters}m • Tankstelle (Gelb) bei Bedarf`;
+        hudStatus.textContent = `Kamera: ${CAM_NAMES[state.camMode]} • FPS: ${state.fps}`;
+      }
+
+      function render() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        ctx.fillStyle = "#0b1220";
+        ctx.fillRect(0, 0, w, h);
+
+        const camZoom = state.camMode === 2 ? 0.65 : state.camMode === 1 ? 1.35 : 1.0;
+        const lookAhead = state.camMode === 1 ? 70 : 40;
+        const camX = state.car.x + Math.cos(state.car.angle) * lookAhead;
+        const camY = state.car.y + Math.sin(state.car.angle) * lookAhead;
+
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.scale(camZoom, camZoom);
+        if (state.camMode === 1) {
+          ctx.rotate(-state.car.angle - Math.PI / 2);
+        }
+        ctx.translate(-camX, -camY);
+
+        // Straßenraster
+        const grid = 220;
+        const startX = Math.floor((camX - w / camZoom) / grid) * grid - grid;
+        const endX = Math.floor((camX + w / camZoom) / grid) * grid + grid;
+        const startY = Math.floor((camY - h / camZoom) / grid) * grid - grid;
+        const endY = Math.floor((camY + h / camZoom) / grid) * grid + grid;
+
+        ctx.fillStyle = "#162033";
+        for (let gx = startX; gx <= endX; gx += grid) {
+          ctx.fillRect(gx - 38, startY, 76, endY - startY);
+        }
+        for (let gy = startY; gy <= endY; gy += grid) {
+          ctx.fillRect(startX, gy - 38, endX - startX, 76);
+        }
+
+        // Mittelstreifen
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.35)";
+        ctx.setLineDash([16, 18]);
+        ctx.lineWidth = 2;
+        for (let gx = startX; gx <= endX; gx += grid) {
+          ctx.beginPath();
+          ctx.moveTo(gx, startY);
+          ctx.lineTo(gx, endY);
+          ctx.stroke();
+        }
+        for (let gy = startY; gy <= endY; gy += grid) {
+          ctx.beginPath();
+          ctx.moveTo(startX, gy);
+          ctx.lineTo(endX, gy);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+
+        // Tankstelle
+        ctx.save();
+        ctx.translate(state.station.x, state.station.y);
+        ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, state.station.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fde68a";
+        ctx.font = "bold 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("TANKSTELLE", 0, 5);
+        ctx.restore();
+
+        // Checkpoint
+        const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.08;
+        ctx.save();
+        ctx.translate(state.checkpoint.x, state.checkpoint.y);
+        ctx.strokeStyle = "#ec4899";
+        ctx.fillStyle = "rgba(236, 72, 153, 0.2)";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(0, 0, state.checkpoint.radius * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fbcfe8";
+        ctx.font = "bold 12px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ZIEL", 0, 4);
+        ctx.restore();
+
+        // Gebäude mit Pseudo-3D-Höhe
+        for (const b of buildings) {
+          const dx = (b.x + b.w / 2 - camX) * (b.height / 900);
+          const dy = (b.y + b.h / 2 - camY) * (b.height / 900);
+
+          ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+          ctx.fillRect(b.x + 12, b.y + 12, b.w, b.h);
+
+          ctx.fillStyle = b.color;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+
+          ctx.fillStyle = "#475569";
+          ctx.fillRect(b.x + dx * 0.5, b.y + dy * 0.5, b.w, b.h);
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+          ctx.strokeRect(b.x + dx * 0.5, b.y + dy * 0.5, b.w, b.h);
+        }
+
+        // Fahrzeug zeichnen (außer in enger Cockpit-Ansicht)
+        if (state.camMode !== 1) {
+          ctx.save();
+          ctx.translate(state.car.x, state.car.y);
+          ctx.rotate(state.car.angle);
+
+          // Schatten
+          ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+          ctx.fillRect(-24, -13, 48, 28);
+
+          // Karosserie
+          ctx.fillStyle = COLORS[saveData.colorIdx % COLORS.length];
+          ctx.beginPath();
+          ctx.roundRect(-24, -12, 48, 24, 6);
+          ctx.fill();
+
+          // Dach / Scheibe
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(-10, -9, 20, 18);
+
+          // Scheinwerfer
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(22, -9, 3, 5);
+          ctx.fillRect(22, 4, 3, 5);
+
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        // Cockpit-Rahmen
+        if (state.camMode === 1 && state.running) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.85)";
+          ctx.lineWidth = 22;
+          ctx.strokeRect(0, 0, w, h);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+          ctx.fillRect(0, h - 46, w, 46);
+          ctx.fillStyle = "#38bdf8";
+          ctx.font = "bold 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("COCKPIT • [C] FÜR AUSSENANSICHT", w / 2, h - 18);
+          ctx.restore();
+        }
+      }
+
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - state.lastFrame) / 1000));
+        state.lastFrame = now;
+        state.fps = Math.round(1 / dt);
+
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // Tastatur-Events
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "w" || e.key === "ArrowUp") state.keys.up = true;
+        if (k === "s" || e.key === "ArrowDown") state.keys.down = true;
+        if (k === "a" || e.key === "ArrowLeft") state.keys.left = true;
+        if (k === "d" || e.key === "ArrowRight") state.keys.right = true;
+        if (k === "c") cycleCamera();
+        if (k === "r") resetCar();
+        if (!state.running && (e.key === "Enter" || e.key === " ")) {
+          startGame();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "w" || e.key === "ArrowUp") state.keys.up = false;
+        if (k === "s" || e.key === "ArrowDown") state.keys.down = false;
+        if (k === "a" || e.key === "ArrowLeft") state.keys.left = false;
+        if (k === "d" || e.key === "ArrowRight") state.keys.right = false;
+      });
+
+      // Touch-Buttons
+      document.querySelectorAll(".t-btn").forEach((btn) => {
+        const keyName = btn.getAttribute("data-key");
+        const press = (ev) => {
+          ev.preventDefault();
+          state.keys[keyName] = true;
+          btn.classList.add("pressed");
+        };
+        const release = (ev) => {
+          ev.preventDefault();
+          state.keys[keyName] = false;
+          btn.classList.remove("pressed");
+        };
+        btn.addEventListener("pointerdown", press);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointercancel", release);
+        btn.addEventListener("pointerleave", release);
+      });
+
+      // UI-Buttons
+      playBtn.addEventListener("click", startGame);
+      paintBtn.addEventListener("click", cyclePaint);
+      resetSaveBtn.addEventListener("click", () => {
+        saveData = { money: 1500, checkpoints: 0, colorIdx: 0 };
+        writeSave();
+        showToast("Fortschritt zurückgesetzt");
+      });
+
+      hudCamBtn.addEventListener("click", cycleCamera);
+      hudResetBtn.addEventListener("click", resetCar);
+      hudPaintBtn.addEventListener("click", cyclePaint);
+      hudMenuBtn.addEventListener("click", openMenu);
+      hudTouchToggle.addEventListener("click", () => {
+        state.touchEnabled = !state.touchEnabled;
+        hudTouchToggle.classList.toggle("active-toggle", state.touchEnabled);
+        touchControls.classList.toggle("visible", state.running && state.touchEnabled);
+      });
+
+      window.addEventListener("resize", resize);
+      resize();
+      updateMenuStats();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
